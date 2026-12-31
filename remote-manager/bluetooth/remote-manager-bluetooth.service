@@ -1,0 +1,21 @@
+[Unit]
+Description=Remote Manager Bluetooth SSH
+Requires=bluetooth.service
+Wants=ssh.service
+After=bluetooth.service ssh.service
+PartOf=bluetooth.service
+StartLimitIntervalSec=60s
+StartLimitBurst=5
+
+[Service]
+User=piadmin
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+EnvironmentFile=/etc/default/remote-manager-bluetooth
+ExecStart=/usr/bin/python3 /usr/local/libexec/remote-manager/pi-serial-ssh.py ${BLUETOOTH_PEER_ADDRESS}
+Restart=always
+RestartSec=3s
+
+[Install]
+WantedBy=multi-user.target

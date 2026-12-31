@@ -16,19 +16,42 @@ device through their Bluetooth controls before using it.
    "$data_dir/bluetooth-rfcomm" controller-address
    ```
 
-2. Run the Pi companion on the paired device with the Mac Bluetooth address:
+2. On the Pi, authorize the paired Mac and run the companion:
 
    ```sh
-   python3 pi-serial-ssh.py MAC_BLUETOOTH_ADDRESS
+   mac_address=MAC_BLUETOOTH_ADDRESS
+   bluetoothctl trust "$mac_address"
+   python3 pi-serial-ssh.py "$mac_address"
    ```
 
    The Pi companion uses BlueZ, the Python D-Bus and GLib modules, and
-   `/usr/bin/nc`. It accepts the selected paired Mac and forwards to the SSH
+   `/usr/bin/nc` from `netcat-openbsd`. It accepts the selected paired Mac and forwards to the SSH
    server on `127.0.0.1:22`. Keep it running during a test.
 
 3. In the SSH connection's edit form, enter the Pi's Bluetooth address and
    click **Check Bluetooth**. A successful test checks SSH over the RFCOMM
    proxy. The form then offers the verified Bluetooth SSH command.
 
-Set up automatic start on the Pi only after its paired Bluetooth path has
-passed a real SSH login test and is needed after restart.
+## Start Bluetooth SSH on the Pi at boot
+
+After **Check Bluetooth** passes, stop the temporary Pi companion. Copy
+`pi-serial-ssh.py` and `remote-manager-bluetooth.service` to the Pi, then run
+these commands there. Set `mac_address` to the Mac controller address from
+step 1. The unit runs as the existing `piadmin` account. If your Pi uses a
+different account for the companion, update `User=` in the unit before
+installing it.
+
+```sh
+mac_address=MAC_BLUETOOTH_ADDRESS
+sudo install -Dm0644 pi-serial-ssh.py /usr/local/libexec/remote-manager/pi-serial-ssh.py
+sudo install -m 0600 /dev/null /etc/default/remote-manager-bluetooth
+printf 'BLUETOOTH_PEER_ADDRESS=%s\n' "$mac_address" | sudo tee /etc/default/remote-manager-bluetooth >/dev/null
+sudo install -m 0644 remote-manager-bluetooth.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now remote-manager-bluetooth.service
+```
+
+Run **Check Bluetooth** in Remote Manager again after reboot. When the check
+passes, **Copy Bluetooth command** gives you the SSH command to run in a
+terminal when Wi-Fi is unavailable. Pairing is saved on both devices, and the
+Pi can remain undiscoverable after setup.
