@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>Remote Manager</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="app-header">
+    <div class="shell header">
+      <h1>Remote Manager</h1>
+      <nav aria-label="Primary">
+        <button type="button" class="tab" data-view="connections" aria-controls="connections" aria-current="page">Connections</button>
+        <button type="button" class="tab" data-view="openai" aria-controls="openai">OpenAI</button>
+      </nav>
+    </div>
+  </header>
+  <main class="shell" id="main-content" tabindex="-1">
+    <p id="app-error" class="notice error" role="alert" hidden></p>
+    <section id="connections" aria-labelledby="connections-title">
+      <h2 class="sr-only" id="connections-title">Connections</h2>
+      <div class="toolbar">
+        <p id="overview" role="status">Loading connections…</p>
+        <div class="actions">
+          <button id="check-all" type="button">Check all</button>
+          <button id="add" type="button" class="primary">Add connection</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table role="table">
+          <caption class="sr-only">Saved SSH connections</caption>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">Name</th>
+              <th role="columnheader" scope="col">Address</th>
+              <th role="columnheader" scope="col">SSH status</th>
+              <th role="columnheader" scope="col"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody id="connection-list" role="rowgroup" aria-busy="true"></tbody>
+        </table>
+        <p id="empty" class="notice" hidden>No connections yet.</p>
+      </div>
+    </section>
+
+    <section id="openai" aria-labelledby="openai-title" hidden>
+      <h2 class="sr-only" id="openai-title">OpenAI</h2>
+      <div class="section-card">
+        <h3>API settings</h3>
+        <p id="credential-status" class="muted"></p>
+        <p class="muted"><a class="key-link" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">Get an API key <span aria-hidden="true">↗</span></a></p>
+        <form id="api-form">
+          <label>API key<input id="api-key" name="key" type="password" autocomplete="new-password" placeholder="Enter an OpenAI API key"></label>
+          <label class="check-label"><input id="remember-key" type="checkbox"> Remember this key in macOS Keychain</label>
+          <div class="actions">
+            <button id="connect-api" class="primary" type="submit">Connect API</button>
+            <button id="remove-key" type="button" class="quiet" hidden>Remove saved key</button>
+          </div>
+          <label>Summary model<select id="model" name="model" disabled></select></label>
+          <p id="api-result" class="feedback" role="status"></p>
+        </form>
+      </div>
+      <details class="section-card ai-summary">
+        <summary>Optional AI summary</summary>
+        <p class="muted">Send device status to OpenAI to generate a written summary. Use Device info for the live readings.</p>
+        <form id="summary-form">
+          <label>Device<select id="summary-device" required></select></label>
+          <div class="actions"><button id="run-summary" type="submit" class="primary">Run summary</button></div>
+          <p id="summary-result" class="feedback" role="status"></p>
+        </form>
+        <div id="report" class="report" hidden>
+          <p id="report-label" class="muted"></p>
+          <div id="report-text"></div>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="connection-form">
+      <div class="dialog-heading"><h2 id="editor-title">Add connection</h2><button id="close-editor" type="button" class="quiet" aria-label="Close">Close</button></div>
+      <label>Name<input name="name" autofocus required maxlength="64" placeholder="Raspberry Pi"></label>
+      <div class="fields address-fields">
+        <label>Host<input name="host" required maxlength="253" spellcheck="false" placeholder="device.local"></label>
+        <label>Port<input name="port" type="number" required min="1" max="65535" value="22"></label>
+      </div>
+      <div class="fields">
+        <label>Username<input name="user" required maxlength="64" spellcheck="false"></label>
+        <label>Authentication<select name="auth">
+          <option value="key">SSH key</option>
+          <option value="password">Password in terminal</option>
+        </select></label>
+      </div>
+      <details id="advanced">
+        <summary>Bluetooth and backup</summary>
+        <label>Bluetooth address<input name="bluetooth" maxlength="17" spellcheck="false" placeholder="00:11:22:33:44:55"></label>
+        <div class="actions">
+          <button id="test-bluetooth" type="button">Check Bluetooth</button>
+          <button id="copy-bluetooth" type="button" hidden>Copy Bluetooth command</button>
+        </div>
+        <label>Local backup file<input name="backup_file" spellcheck="false" placeholder="~/Backups/latest.tar.gz"></label>
+        <p id="backup-detail" class="muted"></p>
+      </details>
+      <p id="editor-result" class="feedback" role="status"></p>
+      <div class="dialog-footer">
+        <button id="remove-connection" type="button" class="quiet danger" hidden>Remove</button>
+        <div class="actions">
+          <button id="test-draft" type="button">Test SSH</button>
+          <button id="save-connection" class="primary" type="submit">Save</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="device-info" aria-labelledby="device-info-title">
+    <div class="dialog-heading">
+      <div><h2 id="device-info-title">Device info</h2><p id="device-info-name" class="muted"></p></div>
+      <button id="close-info" type="button" class="quiet" autofocus>Close</button>
+    </div>
+    <p id="device-info-result" class="feedback" role="status"></p>
+    <dl id="device-facts" class="device-facts" hidden></dl>
+    <p id="device-info-time" class="muted" hidden></p>
+  </dialog>
+
+  <template id="connection-row">
+    <tr role="row">
+      <th role="rowheader" scope="row" class="name"></th>
+      <td role="cell" class="address"></td>
+      <td role="cell" class="connection-state"><span class="status"><span class="dot" aria-hidden="true"></span><span class="status-label"></span></span>
+          <time class="checked-at"></time></td>
+      <td role="cell" class="connection-actions"><div class="actions row-actions">
+        <button class="info quiet" data-connection-action="info" type="button">Info</button>
+        <button class="edit quiet" data-connection-action="edit" type="button">Edit</button>
+        <a class="connect primary" data-connection-action="connect">Connect <span aria-hidden="true">↗</span></a>
+      </div></td>
+    </tr>
+  </template>
+</body>
+</html>
