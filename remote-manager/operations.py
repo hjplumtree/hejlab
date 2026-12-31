@@ -156,17 +156,18 @@ def ssh_command(item, helper, bluetooth=False):
 
 def run_ssh(item, helper, command, bluetooth=False):
     args = ssh_command(item, helper, bluetooth)
+    connect_timeout = 15 if bluetooth else 4
     return subprocess.run(
         [
             args[0], "-n", "-T", "-o", "BatchMode=yes",
             "-o", "StrictHostKeyChecking=yes", "-o", "UpdateHostKeys=no",
-            "-o", "ConnectionAttempts=1", "-o", "ConnectTimeout=4",
+            "-o", "ConnectionAttempts=1", "-o", f"ConnectTimeout={connect_timeout}",
             "-o", "ControlPath=none", "-o", "ClearAllForwardings=yes",
             "-o", "ForwardAgent=no", "-o", "ForwardX11=no",
             "-o", "PermitLocalCommand=no", *args[1:-1], "--", args[-1], command,
         ],
         stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace",
-        timeout=9, env={**os.environ, "LC_ALL": "C"}, check=False,
+        timeout=connect_timeout + 5, env={**os.environ, "LC_ALL": "C"}, check=False,
     )
 
 
@@ -174,7 +175,12 @@ def check_ssh(item, helper, bluetooth=False):
     started = monotonic()
     state, detail = "unreachable", None
     try:
-        result = run_ssh(item, helper, "hostname", bluetooth)
+        try:
+            result = run_ssh(item, helper, "hostname", bluetooth)
+        except subprocess.TimeoutExpired:
+            if not bluetooth:
+                raise
+            result = run_ssh(item, helper, "hostname", bluetooth)
         if result.returncode == 0:
             state = "ready"
         elif "Host key verification failed" in result.stderr:

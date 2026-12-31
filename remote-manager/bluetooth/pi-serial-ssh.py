@@ -49,8 +49,9 @@ class SerialSSH(dbus.service.Object):
 
         fd = descriptor.take()
         try:
+            # Propagate a closed Bluetooth stream so the next session can connect.
             self.ssh_process = subprocess.Popen(
-                ["/usr/bin/nc", "127.0.0.1", "22"],
+                ["/usr/bin/nc", "-N", "127.0.0.1", "22"],
                 stdin=fd,
                 stdout=fd,
                 stderr=subprocess.DEVNULL,

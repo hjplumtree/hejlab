@@ -53,6 +53,14 @@ static void fail(const char *message, IOReturn status) {
 @end
 
 @implementation SerialTransport
+- (void)rfcommChannelOpenComplete:(IOBluetoothRFCOMMChannel *)channel status:(IOReturn)status {
+    if (status != kIOReturnSuccess) {
+        fail("Could not complete the Pi Bluetooth serial connection", status);
+    }
+    self.channel = channel;
+    [self readSSHInput];
+}
+
 - (void)rfcommChannelData:(IOBluetoothRFCOMMChannel *)channel
                      data:(void *)bytes
                    length:(size_t)length {
@@ -83,7 +91,13 @@ static void fail(const char *message, IOReturn status) {
             return;
         }
         if (readCount <= 0) {
-            exit(readCount == 0 ? EXIT_SUCCESS : EXIT_FAILURE);
+            handle.readabilityHandler = nil;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [self.channel setDelegate:nil];
+                [self.channel closeChannel];
+                exit(readCount == 0 ? EXIT_SUCCESS : EXIT_FAILURE);
+            });
+            return;
         }
 
         NSData *bytes = [NSData dataWithBytes:buffer length:(NSUInteger)readCount];
@@ -158,7 +172,7 @@ int main(int argc, const char *argv[]) {
         signal(SIGPIPE, SIG_IGN);
         SerialTransport *transport = [SerialTransport new];
         IOBluetoothRFCOMMChannel *channel;
-        IOReturn status = [device openRFCOMMChannelSync:&channel
+        IOReturn status = [device openRFCOMMChannelAsync:&channel
                                          withChannelID:SerialChannel
                                               delegate:transport];
         if (status != kIOReturnSuccess || !channel) {
@@ -166,7 +180,6 @@ int main(int argc, const char *argv[]) {
         }
 
         transport.channel = channel;
-        [transport readSSHInput];
         [[NSRunLoop currentRunLoop] run];
         return EXIT_FAILURE;
     }
